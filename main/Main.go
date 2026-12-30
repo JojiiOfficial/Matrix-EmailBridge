@@ -332,10 +332,7 @@ func startMatrixSync(client *mautrix.Client) {
 					username := strings.ReplaceAll(s[2], " ", "")
 					password := strings.ReplaceAll(s[3], " ", "")
 					ignoreSSlCert := false
-					mailbox := "INBOX"
-					if len(s) >= 5 {
-						mailbox = strings.ReplaceAll(s[4], " ", "")
-					}
+					mailbox := setupMailbox(s)
 					var err error
 					defaultMailSyncInterval := viper.GetInt("defaultmailCheckInterval")
 					imapAccID, smtpAccID, erro := getRoomAccounts(string(roomID))
@@ -624,9 +621,7 @@ func startMatrixSync(client *mautrix.Client) {
 					return
 				}
 				if imapAccID != -1 {
-					d := strings.Split(message, " ")
-					if len(d) == 2 {
-						mailbox := d[1]
+					if mailbox := setMailboxArgument(message); mailbox != "" {
 						saveMailbox(roomID.String(), mailbox)
 						deleteMails(roomID.String())
 						stopMailChecker(roomID.String())
@@ -1068,4 +1063,19 @@ func handleMail(mail *imap.Message, section *imap.BodySectionName, account imapA
 	} else {
 		matrixClient.SendText(id.RoomID(account.roomID), content.body)
 	}
+}
+
+func setupMailbox(fields []string) string {
+	if len(fields) < 5 {
+		return "INBOX"
+	}
+	return strings.TrimSpace(fields[4])
+}
+
+func setMailboxArgument(message string) string {
+	parts := strings.SplitN(message, " ", 2)
+	if len(parts) != 2 || parts[0] != "!setmailbox" {
+		return ""
+	}
+	return strings.TrimSpace(parts[1])
 }
